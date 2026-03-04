@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>FieldLog 水質調査 v1.0</title>
+  <style>
+    body { background:#000; color:#fff; font-family:sans-serif; margin:0; padding:10px; }
+    .card { background:#111; border:1px solid #333; padding:15px; border-radius:12px; margin-bottom:15px; }
+    details { background:#222; border-radius:8px; margin-bottom:15px; border:1px solid #444; }
+    summary { padding:12px; cursor:pointer; font-weight:bold; color:#aaa; outline:none; }
+    .config-content { padding:15px; border-top:1px solid #444; }
+    .btn-main { width:100%; border-radius:12px; border:none; color:white; cursor:pointer; display:flex; align-items:center; justify-content:center; margin-bottom:12px; font-weight:bold; }
+    .photo-btn { background:#00bb55; height:100px; font-size:20px; }
+    .geo-btn { background:#007bff; height:85px; font-size:18px; }
+    .btn-save { background:#dc3545; height:90px; font-size:22px; width:100%; border-radius:12px; border:none; color:white; font-weight:bold; }
+    .geo-info { background:#000; border:1px solid #222; padding:10px; margin-bottom:12px; text-align:center; font-family:monospace; color:#00ff00; }
+    .input-field { width:100%; background:#222; color:#fff; border:1px solid #444; padding:12px; border-radius:8px; margin-bottom:10px; font-size:16px; box-sizing:border-box; }
+    table { width:100%; border-collapse:collapse; font-size:11px; margin-top:10px; table-layout: fixed; }
+    th, td { border:1px solid #333; padding:6px 4px; text-align:center; background: #111; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .footer-btns { display:flex; justify-content:space-between; gap:10px; margin-top:10px; }
+    .btn-sub { flex:1; color:white; border:none; padding:15px; border-radius:8px; font-weight:bold; cursor:pointer; font-size:14px; }
+
+    /* === セレクト共通スタイル === */
+    .styled-sel { width:100%; background:#1a5276; color:#fff; border:1px solid #2980b9; padding:10px 24px 10px 10px; border-radius:8px; font-size:14px; font-weight:bold; box-sizing:border-box; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='white'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 10px center; }
+
+    /* === 2列セレクト行 === */
+    .sel-row2 { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px; }
+
+    /* === 計測値 2x2 グリッド === */
+    .measure-grid { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px; }
+    .measure-box { background:#1a5276; border:1px solid #2980b9; border-radius:10px; padding:10px; display:flex; flex-direction:column; gap:6px; }
+    .measure-box-label { color:#fff; font-size:13px; font-weight:bold; }
+    .measure-box-input-wrap { display:flex; align-items:center; gap:4px; }
+    .measure-box-input { flex:1; background:#7fb3d8; color:#000; border:1px solid #2980b9; border-radius:6px; padding:10px 8px; font-size:16px; text-align:right; outline:none; box-sizing:border-box; min-width:0; }
+    .measure-box-unit { color:#ccc; font-size:12px; white-space:nowrap; min-width:fit-content; }
+
+    /* === 備考テキストエリア === */
+    .memo-area { width:100%; background:#1a5276; color:#fff; border:1px solid #2980b9; padding:12px; border-radius:8px; font-size:14px; height:80px; resize:vertical; box-sizing:border-box; }
+
+    /* === フィルタ行 === */
+    .filter-row { display:grid; grid-template-columns:1fr 1fr 1fr; gap:6px; margin-top:12px; margin-bottom:4px; }
+    .filter-sel { width:100%; background:#1a5276; color:#fff; border:1px solid #2980b9; padding:8px 20px 8px 6px; border-radius:6px; font-size:11px; font-weight:bold; box-sizing:border-box; -webkit-appearance:none; appearance:none; background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='white'/%3E%3C/svg%3E"); background-repeat:no-repeat; background-position:right 6px center; }
+  </style>
+</head>
+<body>
+  <main>
+    <details>
+      <summary>▼ ⚙ CSV読込 (A:地点, B:項目, C:外観, D:臭気)</summary>
+      <div class="config-content">
+        <p style="font-size:12px; color:#ccc; margin:0 0 10px 0;">リスト更新用のCSVを選択してください（A～I列対応）</p>
+        <input type="file" id="csvInput" accept=".csv" class="input-field">
+      </div>
+    </details>
+
+    <section class="card">
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:15px;">
+        <label class="btn-main photo-btn">📷 写真を撮る<input type="file" id="photoInput" accept="image/*" capture="environment" style="display:none;"></label>
+        <div id="btnGeo" class="btn-main geo-btn">📍 位置・方位を記録</div>
+      </div>
+      <div class="geo-info">
+        緯度: <span id="lat">-</span> / 経度: <span id="lng">-</span><br>
+        方位: <span id="heading">-</span>
+      </div>
+
+      <!-- A / B : 地点・項目 -->
+      <div class="sel-row2">
+        <select id="selLocation" class="styled-sel"><option value="">地点を選択(A)</option></select>
+        <select id="selItem" class="styled-sel"><option value="">項目を選択(B)</option></select>
+      </div>
+      <!-- C / D : 外観・臭気 -->
+      <div class="sel-row2">
+        <select id="selAppearance" class="styled-sel"><option value="">外観を選択(C)</option></select>
+        <select id="selOdor" class="styled-sel"><option value="">臭気を選択(D)</option></select>
+      </div>
+
+      <!-- E/F/G/H : 2x2 計測ボックス -->
+      <div class="measure-grid">
+        <div class="measure-box">
+          <span class="measure-box-label">pH (E)</span>
+          <div class="measure-box-input-wrap">
+            <input type="text" id="inPH" class="measure-box-input" inputmode="decimal" placeholder="">
+          </div>
+        </div>
+        <div class="measure-box">
+          <span class="measure-box-label">EC (F)</span>
+          <div class="measure-box-input-wrap">
+            <input type="text" id="inEC" class="measure-box-input" inputmode="decimal" placeholder="">
+            <span class="measure-box-unit">μS/cm</span>
+          </div>
+        </div>
+        <div class="measure-box">
+          <span class="measure-box-label">水温 (G)</span>
+          <div class="measure-box-input-wrap">
+            <input type="text" id="inTemp" class="measure-box-input" inputmode="decimal" placeholder="">
+            <span class="measure-box-unit">℃</span>
+          </div>
+        </div>
+        <div class="measure-box">
+          <span class="measure-box-label">濁度 (H)</span>
+          <div class="measure-box-input-wrap">
+            <input type="text" id="inTurbidity" class="measure-box-input" inputmode="decimal" placeholder="">
+          </div>
+        </div>
+      </div>
+
+      <!-- I: 備考 -->
+      <textarea id="memo" class="memo-area" placeholder="備考を入力(I)"></textarea>
+
+      <button id="btnSave" class="btn-save" style="margin-top:12px;">💾 記録を保存</button>
+    </section>
+
+    <section class="card">
+      <div class="footer-btns">
+        <button id="btnDownloadAll" class="btn-sub" style="background:#007bff;">📦 一括ZIP保存</button>
+        <button id="btnDeleteAll" class="btn-sub" style="background:#600;">⚠️ 全データ消去</button>
+      </div>
+      <!-- フィルタ: 地点(A) / 項目(B) / 外観(C) -->
+      <div class="filter-row">
+        <select id="filterLocation" class="filter-sel"><option value="">地点（A）▼</option></select>
+        <select id="filterItem" class="filter-sel"><option value="">項目（B）▼</option></select>
+        <select id="filterAppearance" class="filter-sel"><option value="">外観（C）▼</option></select>
+      </div>
+      <table id="list"></table>
+    </section>
+  </main>
+  <script src="jszip.min.js"></script>
+  <script src="app.js"></script>
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(err => console.log(err));
+    }
+  </script>
+</body>
+</html>
